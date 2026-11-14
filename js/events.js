@@ -13,12 +13,26 @@ async function refetchQuests() {
   }
 }
 
+// The sign-in panel collapses with max-height, so while closed its tabs and
+// fields stayed in the tab order. It is inert until opened, and the account
+// button reports aria-expanded.
+function setAuthPanelOpen(open) {
+  const panel = $('authPanel');
+  if (!panel) return;
+  const toggle = $('authToggle');
+  // Closing with focus inside would leave focus on nothing: hand it back.
+  if (!open && panel.contains(document.activeElement)) toggle?.focus();
+  panel.classList.toggle('open', open);
+  panel.inert = !open;
+  toggle?.setAttribute('aria-expanded', String(open));
+}
+
 export function bindEvents() {
   // ── Auth ────────────────────────────────────────────────
   $('authToggle')?.addEventListener('click', () => {
-    const panel = $('authPanel');
-    panel?.classList.toggle('open');
-    if (panel?.classList.contains('open')) {
+    const open = !$('authPanel')?.classList.contains('open');
+    setAuthPanelOpen(open);
+    if (open) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
     }
@@ -190,7 +204,7 @@ async function handleAuth(action) {
     if (passEl) passEl.value = '';
     const inviteEl = $('authInviteCode');
     if (inviteEl) inviteEl.value = '';
-    $('authPanel')?.classList.remove('open');
+    setAuthPanelOpen(false);
   } catch (e) {
     showToast(e?.message || 'Connection error');
   }

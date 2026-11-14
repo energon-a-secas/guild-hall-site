@@ -596,7 +596,8 @@ button:active { transform: scale(0.97); transition-duration: var(--dur-fast); }
   .form-row { flex-direction: column; gap: var(--space-2); }
   .modal-panel { padding: var(--space-6); max-height: 90vh; }
   .quest-complete-text { font-size: 1.8rem; letter-spacing: 3px; }
-  .auth-panel.open { max-height: 220px; }
+  /* The register form stacks three fields and its button: 220px cut the button in half. */
+  .auth-panel.open { max-height: 300px; }
   .auth-form { flex-direction: column; }
   .auth-form input { width: 100%; }
 }
