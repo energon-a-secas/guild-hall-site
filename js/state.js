@@ -7,7 +7,22 @@ import { safeGet, safeRemove, safeSet } from './neorgon-persist.js';
 import { ConvexHttpClient } from "https://esm.sh/convex@1.21.0/browser";
 
 const CONVEX_URL = "https://incredible-turtle-761.convex.cloud";
-export const convex = new ConvexHttpClient(CONVEX_URL);
+const client = new ConvexHttpClient(CONVEX_URL);
+export const convex = {
+  query: (name, args) => client.query(name, args),
+  mutation(name, args) {
+    const token = sessionStorage.getItem('guild-token');
+    return client.mutation(name, name.startsWith('quests:') && name !== 'quests:seedIfEmpty' ? { ...args, token } : args);
+  },
+};
+
+let nextCursor = null;
+export async function listQuests(append = false) {
+  const page = await client.query('quests:list', append && nextCursor ? { cursor: nextCursor } : {});
+  nextCursor = page.isDone ? null : page.continueCursor;
+  document.getElementById('moreQuests').hidden = page.isDone;
+  return append ? [...state.quests, ...page.page] : page.page;
+}
 
 export const api = {
   quests: {
@@ -59,7 +74,7 @@ export function savePoogie(count) {
 }
 
 export function getLoggedInUser() {
-  return safeGet(AUTH_USER_KEY) || null;
+  return sessionStorage.getItem('guild-token') ? safeGet(AUTH_USER_KEY) : null;
 }
 
 export function setLoggedInUser(username) {

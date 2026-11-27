@@ -3,10 +3,14 @@ import { v } from "convex/values";
 
 export default defineSchema({
   users: defineTable({
+    questDay: v.optional(v.number()),
+    questCount: v.optional(v.number()),
+    sessionDigest: v.optional(v.string()),
+    sessionExpires: v.optional(v.number()),
     username: v.string(),
     passwordHash: v.string(),
     role: v.optional(v.string()),
-  }).index("by_username", ["username"]),
+  }).index("by_username", ["username"]).index("by_session", ["sessionDigest"]),
 
   quests: defineTable({
     title: v.string(),

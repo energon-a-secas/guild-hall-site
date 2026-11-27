@@ -1,14 +1,16 @@
+import { actor } from "./session";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
 export const list = query({
-  handler: async (ctx) => {
-    return await ctx.db.query("quests").order("desc").collect();
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    return await ctx.db.query("quests").order("desc").paginate({ cursor: cursor ?? null, numItems: 50 });
   },
 });
 
 export const create = mutation({
-  args: {
+  args: { token: v.string(),
     title: v.string(),
     description: v.string(),
     rank: v.string(),
@@ -21,9 +23,16 @@ export const create = mutation({
     monsterIcon: v.optional(v.string()),
     postedBy: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { token, ...args }) => {
+    const user = await actor(ctx, token);
+    if (user.role !== "guildmaster") throw new Error("Guildmaster required");
+    const today = Math.floor(Date.now() / 86400000);
+    const writes = user.questDay === today ? user.questCount ?? 0 : 0;
+    if (writes >= 20) throw new Error("Daily quest creation limit reached");
+    await ctx.db.patch(user._id, { questDay: today, questCount: writes + 1 });
     return await ctx.db.insert("quests", {
       ...args,
+      postedBy: user.username,
       status: "posted",
       acceptedBy: [],
       completedBy: [],
@@ -33,7 +42,7 @@ export const create = mutation({
 });
 
 export const createRequest = mutation({
-  args: {
+  args: { token: v.string(),
     title: v.string(),
     description: v.string(),
     rank: v.string(),
@@ -46,11 +55,17 @@ export const createRequest = mutation({
     monsterIcon: v.optional(v.string()),
     requestedBy: v.string(),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx, { token, ...args }) => {
+    const user = await actor(ctx, token);
+
+    const today = Math.floor(Date.now() / 86400000);
+    const writes = user.questDay === today ? user.questCount ?? 0 : 0;
+    if (writes >= 20) throw new Error("Daily quest creation limit reached");
+    await ctx.db.patch(user._id, { questDay: today, questCount: writes + 1 });
     const { requestedBy, ...rest } = args;
     return await ctx.db.insert("quests", {
       ...rest,
-      postedBy: requestedBy,
+      postedBy: user.username,
       status: "requested",
       acceptedBy: [],
       completedBy: [],
@@ -60,8 +75,9 @@ export const createRequest = mutation({
 });
 
 export const approveQuest = mutation({
-  args: { questId: v.id("quests"), username: v.string() },
-  handler: async (ctx, { questId, username }) => {
+  args: { token: v.string(), questId: v.id("quests"), username: v.string() },
+  handler: async (ctx, { questId, token }) => {
+    const { username } = await actor(ctx, token);
     const quest = await ctx.db.get(questId);
     if (!quest) return { ok: false, error: "Quest not found" };
     if (quest.status !== "requested")
@@ -80,11 +96,12 @@ export const approveQuest = mutation({
 });
 
 export const updateToolSuggestions = mutation({
-  args: {
+  args: { token: v.string(),
     questId: v.id("quests"),
     toolSuggestions: v.array(v.string()),
   },
-  handler: async (ctx, { questId, toolSuggestions }) => {
+  handler: async (ctx, { questId, toolSuggestions, token }) => {
+    if ((await actor(ctx, token)).role !== "guildmaster") throw new Error("Guildmaster required");
     const quest = await ctx.db.get(questId);
     if (!quest) return { ok: false, error: "Quest not found" };
     await ctx.db.patch(questId, { toolSuggestions });
@@ -139,8 +156,9 @@ export const seedIfEmpty = mutation({
 });
 
 export const accept = mutation({
-  args: { questId: v.id("quests"), username: v.string() },
-  handler: async (ctx, { questId, username }) => {
+  args: { token: v.string(), questId: v.id("quests"), username: v.string() },
+  handler: async (ctx, { questId, token }) => {
+    const { username } = await actor(ctx, token);
     const quest = await ctx.db.get(questId);
     if (!quest) return { ok: false, error: "Quest not found" };
     if (quest.acceptedBy.includes(username))
@@ -154,8 +172,9 @@ export const accept = mutation({
 });
 
 export const complete = mutation({
-  args: { questId: v.id("quests"), username: v.string() },
-  handler: async (ctx, { questId, username }) => {
+  args: { token: v.string(), questId: v.id("quests"), username: v.string() },
+  handler: async (ctx, { questId, token }) => {
+    const { username } = await actor(ctx, token);
     const quest = await ctx.db.get(questId);
     if (!quest) return { ok: false, error: "Quest not found" };
     if (!quest.acceptedBy.includes(username))

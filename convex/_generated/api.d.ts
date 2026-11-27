@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as migration from "../migration.js";
 import type * as quests from "../quests.js";
+import type * as session from "../session.js";
 
 import type {
   ApiFromModules,
@@ -22,6 +23,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   migration: typeof migration;
   quests: typeof quests;
+  session: typeof session;
 }>;
 
 /**

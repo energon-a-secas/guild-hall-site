@@ -1,12 +1,12 @@
 // ── Event handlers ───────────────────────────────────────────
-import { state, convex, api, setQuestsFromConvex, getLoggedInUser, setLoggedInUser, getUserRole, setUserRole } from './state.js';
+import { listQuests, state, convex, api, setQuestsFromConvex, getLoggedInUser, setLoggedInUser, getUserRole, setUserRole } from './state.js';
 import { render, renderQuestGrid, renderStats, renderQuestDetail, renderHunterCard, renderRewardOptions } from './render.js';
 import { RANKS, POOGIE_OUTFITS, MHR_MONSTER_TIERS, getMonsterIconForRank, randomQuote } from './data.js';
 import { $, showToast } from './utils.js';
 
 async function refetchQuests() {
   try {
-    const quests = await convex.query(api.quests.list);
+    const quests = await listQuests();
     setQuestsFromConvex(quests || []);
   } catch (e) {
     console.warn('Refetch failed', e);
@@ -28,6 +28,18 @@ function setAuthPanelOpen(open) {
 }
 
 export function bindEvents() {
+  const more = document.getElementById('moreQuests');
+  more.addEventListener('click', async () => {
+    more.disabled = true;
+    try {
+      setQuestsFromConvex(await listQuests(true));
+      render();
+    } catch {
+      showToast('Could not load more quests.');
+    } finally {
+      more.disabled = false;
+    }
+  });
   // ── Auth ────────────────────────────────────────────────
   $('authToggle')?.addEventListener('click', () => {
     const open = !$('authPanel')?.classList.contains('open');
@@ -51,6 +63,9 @@ export function bindEvents() {
   $('authLoginBtn')?.addEventListener('click', () => handleAuth('login'));
   $('authRegBtn')?.addEventListener('click', () => handleAuth('register'));
   $('authLogout')?.addEventListener('click', () => {
+    const token = sessionStorage.getItem('guild-token');
+    if (token) convex.mutation('auth:logout', { token }).catch(() => {});
+    sessionStorage.removeItem('guild-token');
     setLoggedInUser(null);
     setUserRole(null);
     renderAuthState(null);
@@ -190,12 +205,14 @@ async function handleAuth(action) {
   try {
     const fn = isLogin ? api.auth.login : api.auth.register;
     const args = isLogin ? { username, password } : { username, password, invitePassword: $('authInviteCode')?.value?.trim() ?? '' };
-    const result = await convex.mutation(fn, args);
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
+    const result = await convex.mutation(fn, { ...args, token });
     if (!result?.ok) {
       showToast(result?.error || 'Failed');
       return;
     }
     const role = result.role || (username === 'guildmaster' ? 'guildmaster' : 'hunter');
+    sessionStorage.setItem('guild-token', token);
     setLoggedInUser(result.username ?? username);
     setUserRole(role);
     renderAuthState(result.username ?? username, role);
