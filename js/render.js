@@ -16,7 +16,7 @@ export function render() {
   renderQuestGrid();
 }
 
-function renderMotto() {
+export function renderMotto() {
   const el = document.getElementById('guildMotto');
   if (el) el.textContent = randomQuote();
 }
@@ -44,7 +44,7 @@ export function renderQuestGrid() {
   if (countEl) countEl.textContent = `${filtered.length} quest${filtered.length !== 1 ? 's' : ''}`;
 
   if (filtered.length === 0) {
-    grid.innerHTML = '<div class="empty-state">No quests match your filters. The quest board is empty... for now.</div>';
+    grid.innerHTML = `<div class="empty-state">${state.quests.length ? 'No quests match your filters.' : 'The quest board is empty for now.'}</div>`;
     return;
   }
 
